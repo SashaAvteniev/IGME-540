@@ -8,6 +8,7 @@
 #include "GameEntity.h"
 #include "BufferStructs.h"
 #include "Camera.h"
+#include "Materials.h"
 
 #include <vector>
 class Game
@@ -66,5 +67,9 @@ private:
 	//Camera
 	std::vector<std::shared_ptr<Camera>> cameras;
 	std::shared_ptr<Camera> currentCamera;
+
+	std::shared_ptr<Materials> firstMaterial;
+	std::shared_ptr<Materials> secondMaterial;
+	std::shared_ptr<Materials> thirdMaterial;
 };
 

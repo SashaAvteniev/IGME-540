@@ -9,6 +9,7 @@
 #include "BufferStructs.h"
 #include "GameEntity.h"
 
+
 #include <DirectXMath.h>
 #include<vector>
 // Needed for a helper function to load pre-compiled shader files
@@ -34,6 +35,14 @@ Game::Game()
 	// geometry to draw and some simple camera matrices.
 	//  - You'll be expanding and/or replacing these later
 	LoadShaders();
+	XMFLOAT4 firstColorTint = { .5f,.1f,1,1 };
+	firstMaterial = std::make_shared<Materials>(firstColorTint, vertexShader, pixelShader);
+
+	XMFLOAT4 secondColorTint = { .2f,.2f,.2f,1 };
+	secondMaterial = std::make_shared<Materials>(secondColorTint, vertexShader, pixelShader);
+
+	XMFLOAT4 thirdColorTint = { 1,1,1,1 };
+	thirdMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, pixelShader);
 	CreateGeometry();
 
 	// Set initial graphics API state
@@ -223,7 +232,7 @@ void Game::CreateGeometry()
 
 		baseTriangle = std::make_shared<Mesh>(vertices, (int)(sizeof(vertices)/sizeof(vertices[0])), 
 											  indices, (int)(sizeof(indices) / sizeof(indices[0])));
-		GameEntity triangle = GameEntity(*baseTriangle);
+		GameEntity triangle = GameEntity(*baseTriangle, *firstMaterial);
 		entities.push_back(triangle);
 	}
 	
@@ -245,9 +254,9 @@ void Game::CreateGeometry()
 
 		squareTest = std::make_shared<Mesh>(squareVerteces, (int)(sizeof(squareVerteces)/sizeof(squareVerteces[0])), 
 											squareIndices, (int)(sizeof(squareIndices)/sizeof(squareIndices[0])));
-		GameEntity squareOne = GameEntity(*squareTest);
+		GameEntity squareOne = GameEntity(*squareTest, *secondMaterial);
 		entities.push_back(squareOne);
-		GameEntity squareTwo = GameEntity(*squareTest);
+		GameEntity squareTwo = GameEntity(*squareTest, *secondMaterial);
 		entities.push_back(squareTwo);
 	}
 
@@ -270,9 +279,9 @@ void Game::CreateGeometry()
 		weirdTest = std::make_shared<Mesh>(weirdVerteces, (int)(sizeof(weirdVerteces) / sizeof(weirdVerteces[0])), 
 											weirdIndices, (int)(sizeof(weirdIndices) / sizeof(weirdIndices[0])));
 
-		GameEntity weirdOne = GameEntity(*weirdTest);
+		GameEntity weirdOne = GameEntity(*weirdTest,*thirdMaterial);
 		entities.push_back(weirdOne);
-		GameEntity weirdTwo = GameEntity(*weirdTest);
+		GameEntity weirdTwo = GameEntity(*weirdTest,*thirdMaterial);
 		entities.push_back(weirdTwo);
 
 	}
@@ -441,7 +450,7 @@ void Game::Draw(float deltaTime, float totalTime)
 	/// 
 	
 	for (int i = 0; i < entities.size(); i++) {
-		vsData.colorTint = XMFLOAT4(colorChange[0], colorChange[1], colorChange[2], colorChange[3]);
+		vsData.colorTint = XMFLOAT4(255, 255, 255, 255);
 		vsData.world = entities[i].objectTransform.world;
 		vsData.viewMatrix = currentCamera->GetViewMatrix();
 		vsData.projectionMatrix = currentCamera->GetProjectionMatrix();
@@ -450,6 +459,8 @@ void Game::Draw(float deltaTime, float totalTime)
 		Graphics::Context->Map(constBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedBuffer);
 		memcpy(mappedBuffer.pData, &vsData, sizeof(vsData));
 		Graphics::Context->Unmap(constBuffer, 0);
+		Graphics::Context->VSSetShader(entities[i].GetMaterial()->GetVShader().Get(), 0, 0);
+		Graphics::Context->PSSetShader(entities[i].GetMaterial()->GetPShader().Get(), 0, 0);
 
 		entities[i].GetMesh()->Draw();
 	}

@@ -35,13 +35,13 @@ Game::Game()
 	// geometry to draw and some simple camera matrices.
 	//  - You'll be expanding and/or replacing these later
 	LoadShaders();
-	XMFLOAT4 firstColorTint = { .5f,.1f,1,1 };
+	XMFLOAT4 firstColorTint = { 100,50,20,1 };
 	firstMaterial = std::make_shared<Materials>(firstColorTint, vertexShader, pixelShader);
 
-	XMFLOAT4 secondColorTint = { .2f,.2f,.2f,1 };
+	XMFLOAT4 secondColorTint = { 80,80,80,1 };
 	secondMaterial = std::make_shared<Materials>(secondColorTint, vertexShader, pixelShader);
 
-	XMFLOAT4 thirdColorTint = { 1,1,1,1 };
+	XMFLOAT4 thirdColorTint = { 255,255,0,1 };
 	thirdMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, pixelShader);
 	CreateGeometry();
 
@@ -168,7 +168,7 @@ void Game::LoadShaders()
 	//  - Doing this NOW because it requires a vertex shader's byte code to verify against!
 	//  - Luckily, we already have that loaded (the vertex shader blob above)
 	{
-		D3D11_INPUT_ELEMENT_DESC inputElements[2] = {};
+		D3D11_INPUT_ELEMENT_DESC inputElements[3] = {};
 
 		// Set up the first element - a position, which is 3 float values
 		inputElements[0].Format = DXGI_FORMAT_R32G32B32_FLOAT;				// Most formats are described as color channels; really it just means "Three 32-bit floats"
@@ -176,14 +176,18 @@ void Game::LoadShaders()
 		inputElements[0].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;	// How far into the vertex is this?  Assume it's after the previous element
 
 		// Set up the second element - a color, which is 4 more float values
-		inputElements[1].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;			// 4x 32-bit floats
-		inputElements[1].SemanticName = "COLOR";							// Match our vertex shader input!
+		inputElements[1].Format = DXGI_FORMAT_R32G32_FLOAT;			// 4x 32-bit floats
+		inputElements[1].SemanticName = "TEXCOORD";							// Match our vertex shader input!
 		inputElements[1].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;	// After the previous element
+
+		inputElements[2].Format = DXGI_FORMAT_R32G32B32_FLOAT;
+		inputElements[2].SemanticName = "NORMAL";
+		inputElements[2].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;
 
 		// Create the input layout, verifying our description against actual shader code
 		Graphics::Device->CreateInputLayout(
 			inputElements,							// An array of descriptions
-			2,										// How many elements in that array?
+			3,										// How many elements in that array?
 			vertexShaderBlob->GetBufferPointer(),	// Pointer to the code of a shader that uses this layout
 			vertexShaderBlob->GetBufferSize(),		// Size of the shader code that uses this layout
 			inputLayout.GetAddressOf());			// Address of the resulting ID3D11InputLayout pointer
@@ -196,96 +200,9 @@ void Game::LoadShaders()
 // --------------------------------------------------------
 void Game::CreateGeometry()
 {
-	//Base Triangle
-	{
-		// Create some temporary variables to represent colors
-		// - Not necessary, just makes things more readable
-		XMFLOAT4 red = XMFLOAT4(1.0f, 0.0f, 0.0f, 1.0f);
-		XMFLOAT4 green = XMFLOAT4(0.0f, 1.0f, 0.0f, 1.0f);
-		XMFLOAT4 blue = XMFLOAT4(0.0f, 0.0f, 1.0f, 1.0f);
-
-		// Set up the vertices of the triangle we would like to draw
-		// - We're going to copy this array, exactly as it exists in CPU memory
-		//    over to a Direct3D-controlled data structure on the GPU (the vertex buffer)
-		// - Note: Since we don't have a camera or really any concept of
-		//    a "3d world" yet, we're simply describing positions within the
-		//    bounds of how the rasterizer sees our screen: [-1 to +1] on X and Y
-		// - This means (0,0) is at the very center of the screen.
-		// - These are known as "Normalized Device Coordinates" or "Homogeneous 
-		//    Screen Coords", which are ways to describe a position without
-		//    knowing the exact size (in pixels) of the image/window/etc.  
-		// - Long story short: Resizing the window also resizes the triangle,
-		//    since we're describing the triangle in terms of the window itself
-		Vertex vertices[] =
-		{
-			{ XMFLOAT3(+0.0f, +0.5f, +0.0f), red },
-			{ XMFLOAT3(+0.5f, -0.5f, +0.0f), blue },
-			{ XMFLOAT3(-0.5f, -0.5f, +0.0f), green },
-		};
-
-		// Set up indices, which tell us which vertices to use and in which order
-		// - This is redundant for just 3 vertices, but will be more useful later
-		// - Indices are technically not required if the vertices are in the buffer 
-		//    in the correct order and each one will be used exactly once
-		// - But just to see how it's done...
-		unsigned int indices[] = { 0, 1, 2 };
-
-		baseTriangle = std::make_shared<Mesh>(vertices, (int)(sizeof(vertices)/sizeof(vertices[0])), 
-											  indices, (int)(sizeof(indices) / sizeof(indices[0])));
-		GameEntity triangle = GameEntity(*baseTriangle, *firstMaterial);
-		entities.push_back(triangle);
-	}
-	
-	//Rect
-	{
-		XMFLOAT4 squareColor = XMFLOAT4(1.0f, 0.0f, 0.0f, 1.0f);
-
-		Vertex squareVerteces[] = {
-			{ XMFLOAT3(.7f,.7f,.0f), squareColor }, // 0
-			{ XMFLOAT3(.7f,.8f,.0f), squareColor }, // 1
-			{ XMFLOAT3(.8f,.8f,.0f), squareColor }, // 2
-			{ XMFLOAT3(.8f,.7f,.0f), squareColor }  // 3
-
-
-		};
-
-		unsigned int squareIndices[] = { 0,1,2,
-										 0,2,3};
-
-		squareTest = std::make_shared<Mesh>(squareVerteces, (int)(sizeof(squareVerteces)/sizeof(squareVerteces[0])), 
-											squareIndices, (int)(sizeof(squareIndices)/sizeof(squareIndices[0])));
-		GameEntity squareOne = GameEntity(*squareTest, *secondMaterial);
-		entities.push_back(squareOne);
-		GameEntity squareTwo = GameEntity(*squareTest, *secondMaterial);
-		entities.push_back(squareTwo);
-	}
-
-	//WeirdAngle
-	{
-		XMFLOAT4 weirdColor = XMFLOAT4(0.0f, 0.0f, .7f, 1.0f);
-
-		Vertex weirdVerteces[] = {
-			{ XMFLOAT3(-.7f,-.7f,.0f), weirdColor }, // 0
-			{ XMFLOAT3(-.7f,-.8f,.0f), weirdColor }, // 1
-			{ XMFLOAT3(-.8f,-.8f,.0f), weirdColor }, // 2
-			{ XMFLOAT3(-.8f,-.7f,.0f), weirdColor }  // 3
-
-
-		};
-
-		unsigned int weirdIndices[] = { 0,1,2,
-										 1,2,3 };
-
-		weirdTest = std::make_shared<Mesh>(weirdVerteces, (int)(sizeof(weirdVerteces) / sizeof(weirdVerteces[0])), 
-											weirdIndices, (int)(sizeof(weirdIndices) / sizeof(weirdIndices[0])));
-
-		GameEntity weirdOne = GameEntity(*weirdTest,*thirdMaterial);
-		entities.push_back(weirdOne);
-		GameEntity weirdTwo = GameEntity(*weirdTest,*thirdMaterial);
-		entities.push_back(weirdTwo);
-
-	}
-
+	sphere = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/sphere.obj").c_str());
+	GameEntity sphereEntity = GameEntity(*sphere, *firstMaterial);
+	entities.push_back(sphereEntity);
 }
 
 
@@ -375,19 +292,19 @@ void Game::BuildUI() {
 	}
 	if (ImGui::CollapsingHeader("Meshes")) {
 		if (ImGui::CollapsingHeader("Mesh: Triangle")) {
-			ImGui::Text("Triangles: %d", baseTriangle->GetIndexCount()/3);
-			ImGui::Text("Vertices:  %d", baseTriangle->GetVertexCount());
-			ImGui::Text("Indices:   %d", baseTriangle->GetIndexCount());
+			ImGui::Text("Triangles: %d", sphere->GetIndexCount()/3);
+			ImGui::Text("Vertices:  %d", sphere->GetVertexCount());
+			ImGui::Text("Indices:   %d", sphere->GetIndexCount());
 		}
 		if (ImGui::CollapsingHeader("Mesh: Rectangle")) {
-			ImGui::Text("Triangles: %d",  squareTest->GetIndexCount() / 3);
-			ImGui::Text("Vertices:  %d", squareTest->GetVertexCount());
-			ImGui::Text("Indices:   %d", squareTest->GetIndexCount());
+			ImGui::Text("Triangles: %d",  cube->GetIndexCount() / 3);
+			ImGui::Text("Vertices:  %d", cube->GetVertexCount());
+			ImGui::Text("Indices:   %d", cube->GetIndexCount());
 		}
 		if (ImGui::CollapsingHeader("Mesh: Weird Shape")) {
-			ImGui::Text("Triangles: %d", weirdTest->GetIndexCount() / 3);
-			ImGui::Text("Vertices:  %d", weirdTest->GetVertexCount());
-			ImGui::Text("Indices:   %d", weirdTest->GetIndexCount());
+			ImGui::Text("Triangles: %d", spiral->GetIndexCount() / 3);
+			ImGui::Text("Vertices:  %d", spiral->GetVertexCount());
+			ImGui::Text("Indices:   %d", spiral->GetIndexCount());
 		}
 	}
 
@@ -450,7 +367,6 @@ void Game::Draw(float deltaTime, float totalTime)
 	/// 
 	
 	for (int i = 0; i < entities.size(); i++) {
-		vsData.colorTint = XMFLOAT4(255, 255, 255, 255);
 		vsData.world = entities[i].objectTransform.world;
 		vsData.viewMatrix = currentCamera->GetViewMatrix();
 		vsData.projectionMatrix = currentCamera->GetProjectionMatrix();
@@ -461,7 +377,7 @@ void Game::Draw(float deltaTime, float totalTime)
 		Graphics::Context->Unmap(constBuffer, 0);
 		Graphics::Context->VSSetShader(entities[i].GetMaterial()->GetVShader().Get(), 0, 0);
 		Graphics::Context->PSSetShader(entities[i].GetMaterial()->GetPShader().Get(), 0, 0);
-
+		vsData.colorTint = entities[i].GetMaterial()->GetColorTint();
 		entities[i].GetMesh()->Draw();
 	}
 

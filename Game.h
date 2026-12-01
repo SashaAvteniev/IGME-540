@@ -51,9 +51,9 @@ private:
 	Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout;
 
 	// Mesh's
-	std::shared_ptr<Mesh> baseTriangle;
-	std::shared_ptr<Mesh> squareTest;
-	std::shared_ptr<Mesh> weirdTest;
+	std::shared_ptr<Mesh> sphere;
+	std::shared_ptr<Mesh> cube;
+	std::shared_ptr<Mesh> spiral;
 
 	//GameEntities
 

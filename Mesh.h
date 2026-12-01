@@ -9,6 +9,7 @@ using Microsoft::WRL::ComPtr;
 class Mesh {
 public:
 	Mesh(Vertex verteces[], int vertecesLength, unsigned int indeces[], int indecesLength);
+	Mesh(const char* fileName);
 	~Mesh();
 
 

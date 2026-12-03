@@ -35,13 +35,13 @@ Game::Game()
 	// geometry to draw and some simple camera matrices.
 	//  - You'll be expanding and/or replacing these later
 	LoadShaders();
-	XMFLOAT4 firstColorTint = { 100,50,20,1 };
+	XMFLOAT4 firstColorTint = { .5,.2,.1,1 };
 	firstMaterial = std::make_shared<Materials>(firstColorTint, vertexShader, pixelShader);
 
-	XMFLOAT4 secondColorTint = { 80,80,80,1 };
+	XMFLOAT4 secondColorTint = { 0,.5,0,1 };
 	secondMaterial = std::make_shared<Materials>(secondColorTint, vertexShader, pixelShader);
 
-	XMFLOAT4 thirdColorTint = { 255,255,0,1 };
+	XMFLOAT4 thirdColorTint = { 1,1,.3,1};
 	thirdMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, pixelShader);
 	CreateGeometry();
 
@@ -101,7 +101,7 @@ Game::Game()
 	cameras.push_back(mainCamera);
 	cameras.push_back(altCamera);
 
-	currentCamera = cameras[0];
+	currentCamera = cameras[1];
 }
 
 
@@ -203,6 +203,14 @@ void Game::CreateGeometry()
 	sphere = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/sphere.obj").c_str());
 	GameEntity sphereEntity = GameEntity(*sphere, *firstMaterial);
 	entities.push_back(sphereEntity);
+
+	cube = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/cube.obj").c_str());
+	GameEntity cubeEntity = GameEntity(*cube, *secondMaterial);
+	entities.push_back(cubeEntity);
+
+	spiral = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/helix.obj").c_str());
+	GameEntity spiralEntity = GameEntity(*spiral, *thirdMaterial);
+	entities.push_back(spiralEntity);
 }
 
 
@@ -332,11 +340,9 @@ void Game::Update(float deltaTime, float totalTime)
 		Window::Quit();
 
 	//Moving objects
-	entities[0].GetTransform()->MoveAbsolute(.1f * deltaTime, 0, 0);
-	entities[1].GetTransform()->Rotate(0, 0, .1f *deltaTime);
-	entities[2].GetTransform()->MoveAbsolute(0, .1f *deltaTime * sin(1 * totalTime), 0);
-	entities[3].GetTransform()->MoveAbsolute(.1f *deltaTime,0,0);
-	entities[4].GetTransform()->Scale(1 + deltaTime * sin(1 * totalTime), 1 + deltaTime * sin(1 * totalTime), 1);
+	entities[0].GetTransform()->SetPosition(4, 0, 0);
+	entities[2].GetTransform()->SetPosition(-4, 0, 0);
+	
 
 	currentCamera->Update(deltaTime);
 }
@@ -367,6 +373,7 @@ void Game::Draw(float deltaTime, float totalTime)
 	/// 
 	
 	for (int i = 0; i < entities.size(); i++) {
+		vsData.colorTint = entities[i].GetMaterial()->GetColorTint();
 		vsData.world = entities[i].objectTransform.world;
 		vsData.viewMatrix = currentCamera->GetViewMatrix();
 		vsData.projectionMatrix = currentCamera->GetProjectionMatrix();
@@ -377,7 +384,8 @@ void Game::Draw(float deltaTime, float totalTime)
 		Graphics::Context->Unmap(constBuffer, 0);
 		Graphics::Context->VSSetShader(entities[i].GetMaterial()->GetVShader().Get(), 0, 0);
 		Graphics::Context->PSSetShader(entities[i].GetMaterial()->GetPShader().Get(), 0, 0);
-		vsData.colorTint = entities[i].GetMaterial()->GetColorTint();
+		XMFLOAT4 colorsss = entities[i].GetMaterial()->GetColorTint();
+		std::cout << colorsss.x << "," << colorsss.y << "," << colorsss.z << std::endl;
 		entities[i].GetMesh()->Draw();
 	}
 

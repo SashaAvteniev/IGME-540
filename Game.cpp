@@ -330,13 +330,7 @@ void Game::Update(float deltaTime, float totalTime)
 	// Example input checking: Quit if the escape key is pressed
 	if (Input::KeyDown(VK_ESCAPE))
 		Window::Quit();
-
-	//Moving objects
-	entities[0].GetTransform()->MoveAbsolute(.1f * deltaTime, 0, 0);
-	entities[1].GetTransform()->Rotate(0, 0, .1f *deltaTime);
-	entities[2].GetTransform()->MoveAbsolute(0, .1f *deltaTime * sin(1 * totalTime), 0);
-	entities[3].GetTransform()->MoveAbsolute(.1f *deltaTime,0,0);
-	entities[4].GetTransform()->Scale(1 + deltaTime * sin(1 * totalTime), 1 + deltaTime * sin(1 * totalTime), 1);
+ 
 
 	currentCamera->Update(deltaTime);
 }

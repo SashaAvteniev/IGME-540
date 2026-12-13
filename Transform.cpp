@@ -10,7 +10,7 @@ Transform::Transform() {
 	XMStoreFloat4x4(&worldInverseTranspose, XMMatrixIdentity());
 	position = { 0,0,0 };
 	rotation = { 0,0,0 };
-	scale = { 1,1,1 };
+	scale = { 1.0f,1.0f,1.0f };
 }
 
 void Transform::SetPosition(float x, float y, float z) {

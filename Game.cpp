@@ -11,6 +11,7 @@
 
 
 #include <DirectXMath.h>
+#include <d3d11shadertracing.h>
 #include<vector>
 // Needed for a helper function to load pre-compiled shader files
 #pragma comment(lib, "d3dcompiler.lib")
@@ -35,14 +36,20 @@ Game::Game()
 	// geometry to draw and some simple camera matrices.
 	//  - You'll be expanding and/or replacing these later
 	LoadShaders();
-	XMFLOAT4 firstColorTint = { .5,.2,.1,1 };
+	XMFLOAT4 firstColorTint = { .5f,.2f,.1f,1 };
 	firstMaterial = std::make_shared<Materials>(firstColorTint, vertexShader, pixelShader);
 
-	XMFLOAT4 secondColorTint = { 0,.5,0,1 };
+	XMFLOAT4 secondColorTint = { 0,.5f,0,1 };
 	secondMaterial = std::make_shared<Materials>(secondColorTint, vertexShader, pixelShader);
 
-	XMFLOAT4 thirdColorTint = { 1,1,.3,1};
+	XMFLOAT4 thirdColorTint = { 1,1,.3f,1};
 	thirdMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, pixelShader);
+
+	XMFLOAT4 customShaderTint = { .2f,1,1,1 };
+	customMaterial = std::make_shared<Materials>(customShaderTint, vertexShader, customShader);
+
+	uvMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, UVShader);
+	normalMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, normalShader);
 	CreateGeometry();
 
 	// Set initial graphics API state
@@ -76,27 +83,28 @@ Game::Game()
 		ImGui::StyleColorsDark();
 	}
 
-	//Setting constant buffer
-	// Describe the constant buffer
-	D3D11_BUFFER_DESC cbDesc = {}; // Sets struct to all zeros
-	cbDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-	unsigned int size = sizeof(VertexShaderData);
-	size = ((size + 15) / 16) * 16;
-	cbDesc.ByteWidth = size;
-	cbDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-	cbDesc.Usage = D3D11_USAGE_DYNAMIC;
-	Graphics::Device->CreateBuffer(&cbDesc, 0, &constBuffer);
+	// Grab the Direct3D 11.1 version of the context for later
+	Graphics::Context->QueryInterface<ID3D11DeviceContext1>(Context1.GetAddressOf());
+	cbHeapOffsetInBytes = 0;
 
-	Graphics::Context->VSSetConstantBuffers(
-		0, // Which slot (register) to bind the buffer to?
-		1, // How many are we setting right now?
-		&constBuffer);
+	cbHeapSizeInBytes = 1000 * 256; // More than enough for now
+	// Ensure 256-byte alignment in the event the above calculation changes!
+	cbHeapSizeInBytes = (cbHeapSizeInBytes + 255) / 256 * 256;
+
+	D3D11_BUFFER_DESC ringDesc = {};
+	ringDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	ringDesc.ByteWidth = cbHeapSizeInBytes;
+	ringDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	ringDesc.Usage = D3D11_USAGE_DYNAMIC;
+	Graphics::Device->CreateBuffer(&ringDesc, 0, ConstantBufferHeap.GetAddressOf());
+
+
 
 	//Camera setup
 	XMFLOAT3 startingPositionMain = { 0,0,-1.0f };
 	XMFLOAT3 startingPositionAlt = { 0,0,-10.0f };
-	std::shared_ptr<Camera> mainCamera = std::make_shared<Camera>(Window::AspectRatio(),startingPositionMain, 90, .01f, 1000, 1,.01,true);
-	std::shared_ptr<Camera> altCamera = std::make_shared<Camera>(Window::AspectRatio(), startingPositionAlt, 45, .01f, 150, 1, .01, true);
+	std::shared_ptr<Camera> mainCamera = std::make_shared<Camera>(Window::AspectRatio(),startingPositionMain, 90, .01f, 1000, 1,.01f,true);
+	std::shared_ptr<Camera> altCamera = std::make_shared<Camera>(Window::AspectRatio(), startingPositionAlt, 45, .01f, 150, 1, .01f, true);
 
 	cameras.push_back(mainCamera);
 	cameras.push_back(altCamera);
@@ -136,6 +144,9 @@ void Game::LoadShaders()
 	ID3DBlob* pixelShaderBlob;
 	ID3DBlob* vertexShaderBlob;
 
+	ID3DBlob* uvShaderBlob;
+	ID3DBlob* normalShaderBlob;
+	ID3DBlob* customShaderBlob;
 	// Loading shaders
 	//  - Visual Studio will compile our shaders at build time
 	//  - They are saved as .cso (Compiled Shader Object) files
@@ -147,19 +158,40 @@ void Game::LoadShaders()
 		// - Note the "L" before the string - this tells the compiler the string uses wide characters
 		D3DReadFileToBlob(FixPath(L"PixelShader.cso").c_str(), &pixelShaderBlob);
 		D3DReadFileToBlob(FixPath(L"VertexShader.cso").c_str(), &vertexShaderBlob);
+		D3DReadFileToBlob(FixPath(L"DebugUVsPS.cso").c_str(), &uvShaderBlob);
+		D3DReadFileToBlob(FixPath(L"DebugNormalsPS.cso").c_str(), &normalShaderBlob);
+		D3DReadFileToBlob(FixPath(L"CustomPS.cso").c_str(), &customShaderBlob);
 
 		// Create the actual Direct3D shaders on the GPU
 		Graphics::Device->CreatePixelShader(
-			pixelShaderBlob->GetBufferPointer(),	// Pointer to blob's contents
-			pixelShaderBlob->GetBufferSize(),		// How big is that data?
-			0,										// No classes in this shader
-			pixelShader.GetAddressOf());			// Address of the ID3D11PixelShader pointer
+			pixelShaderBlob->GetBufferPointer(),	
+			pixelShaderBlob->GetBufferSize(),		
+			0,										
+			pixelShader.GetAddressOf());			
 
 		Graphics::Device->CreateVertexShader(
 			vertexShaderBlob->GetBufferPointer(),	// Get a pointer to the blob's contents
 			vertexShaderBlob->GetBufferSize(),		// How big is that data?
 			0,										// No classes in this shader
 			vertexShader.GetAddressOf());			// The address of the ID3D11VertexShader pointer
+
+		Graphics::Device->CreatePixelShader(
+			uvShaderBlob->GetBufferPointer(),
+			uvShaderBlob->GetBufferSize(),
+			0,
+			UVShader.GetAddressOf());
+
+		Graphics::Device->CreatePixelShader(
+			normalShaderBlob->GetBufferPointer(),
+			normalShaderBlob->GetBufferSize(),
+			0,
+			normalShader.GetAddressOf());
+
+		Graphics::Device->CreatePixelShader(
+			customShaderBlob->GetBufferPointer(),
+			customShaderBlob->GetBufferSize(),
+			0,
+			customShader.GetAddressOf());
 	}
 
 	// Create an input layout 
@@ -211,6 +243,45 @@ void Game::CreateGeometry()
 	spiral = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/helix.obj").c_str());
 	GameEntity spiralEntity = GameEntity(*spiral, *thirdMaterial);
 	entities.push_back(spiralEntity);
+
+	//UVShader
+	spiralUV = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/helix.obj").c_str());
+	GameEntity spiralEntityTwo = GameEntity(*spiralUV, *uvMaterial);
+	entities.push_back(spiralEntityTwo);
+
+	sphereUV = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/sphere.obj").c_str());
+	GameEntity sphereEntityTwo = GameEntity(*sphereUV, *uvMaterial);
+	entities.push_back(sphereEntityTwo);
+
+	cubeUV = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/cube.obj").c_str());
+	GameEntity cubeEntityTwo = GameEntity(*cubeUV, *uvMaterial);
+	entities.push_back(cubeEntityTwo);
+
+	//NormalShader
+	spiralNormal = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/helix.obj").c_str());
+	GameEntity spiralEntityThree = GameEntity(*spiralNormal, *normalMaterial);
+	entities.push_back(spiralEntityThree);
+
+	sphereNormal = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/sphere.obj").c_str());
+	GameEntity sphereEntityThree = GameEntity(*sphereNormal, *normalMaterial);
+	entities.push_back(sphereEntityThree);
+
+	cubeNormal = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/cube.obj").c_str());
+	GameEntity cubeEntityThree = GameEntity(*cubeNormal, *normalMaterial);
+	entities.push_back(cubeEntityThree);
+
+	//CustomShader
+	spiralCustom = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/helix.obj").c_str());
+	GameEntity spiralEntityFour = GameEntity(*spiralCustom, *customMaterial);
+	entities.push_back(spiralEntityFour);
+
+	sphereCustom = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/sphere.obj").c_str());
+	GameEntity sphereEntityFour = GameEntity(*sphereCustom, *customMaterial);
+	entities.push_back(sphereEntityFour);
+
+	cubeCustom = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/cube.obj").c_str());
+	GameEntity cubeEntityFour = GameEntity(*cubeCustom, *customMaterial);
+	entities.push_back(cubeEntityFour);
 }
 
 
@@ -261,7 +332,7 @@ void Game::BuildUI() {
 	}
 	if(ImGui::CollapsingHeader("Rest of work")) {
 		ImGui::InputText("Input", starting, IM_ARRAYSIZE(starting));
-		ImGui::SliderFloat3("Position", positionVector, -10.f, 10.0f);
+		ImGui::SliderFloat3("Position", positionVector, -10.0f, 10.0f);
 	}
 	if (ImGui::CollapsingHeader("ConstBuffer")) {
 		ImGui::ColorEdit4("Color Shift", &colorChange[0]);
@@ -328,6 +399,60 @@ void Game::BuildUI() {
 	
 
 }
+void Game::FillAndBindNextConstantBuffer(void* data, unsigned int dataSizeInBytes, D3D11_SHADER_TYPE shaderType, unsigned int registerSlot)
+{
+	// How much space will we actually need? Each chunk must be
+	// a multiple of 256 bytes.
+	unsigned int reservationSize = (dataSizeInBytes + 255) / 256 * 256;
+
+	// Does this fit in the remaining space? If not, loop back to
+	// the beginning of the ring buffer
+	if (cbHeapOffsetInBytes + reservationSize >= cbHeapSizeInBytes)
+		cbHeapOffsetInBytes = 0;
+
+	D3D11_MAPPED_SUBRESOURCE map{};
+	Graphics::Context->Map(
+		ConstantBufferHeap.Get(),
+		0,
+		D3D11_MAP_WRITE_NO_OVERWRITE,
+		0,
+		&map);
+
+	// Write into the proper portion of the buffer
+	void* uploadAddress = reinterpret_cast<void*>((UINT64)map.pData + cbHeapOffsetInBytes);
+	memcpy(uploadAddress, data, dataSizeInBytes);
+	Graphics::Context->Unmap(ConstantBufferHeap.Get(), 0);
+
+	// Calculate the binding offset and size as measured in 16-byte constants
+	unsigned int firstConstant = cbHeapOffsetInBytes / 16;
+	unsigned int numConstants = reservationSize / 16;
+
+	// Bind the buffer to the proper pipeline stage
+	switch (shaderType)
+	{
+	case D3D11_VERTEX_SHADER:
+		Context1->VSSetConstantBuffers1(
+			registerSlot,
+			1,
+			ConstantBufferHeap.GetAddressOf(),
+			&firstConstant,
+			&numConstants);
+		break;
+	case D3D11_PIXEL_SHADER:
+		Context1->PSSetConstantBuffers1(
+			registerSlot,
+			1,
+			ConstantBufferHeap.GetAddressOf(),
+			&firstConstant,
+			&numConstants);
+		break;
+	}
+
+	// Offset for the next call
+	cbHeapOffsetInBytes += reservationSize;
+
+
+}
 // --------------------------------------------------------
 // Update your game here - user input, move objects, AI, etc.
 // --------------------------------------------------------
@@ -343,6 +468,17 @@ void Game::Update(float deltaTime, float totalTime)
 	entities[0].GetTransform()->SetPosition(4, 0, 0);
 	entities[2].GetTransform()->SetPosition(-4, 0, 0);
 	
+	entities[3].GetTransform()->SetPosition(4, -3, 0);
+	entities[4].GetTransform()->SetPosition(0, -3, 0);
+	entities[5].GetTransform()->SetPosition(-4, -3, 0);
+
+	entities[6].GetTransform()->SetPosition(4, -6, 0);
+	entities[7].GetTransform()->SetPosition(0, -6, 0);
+	entities[8].GetTransform()->SetPosition(-4, -6, 0);
+
+	entities[9].GetTransform()->SetPosition(8, -3, 0);
+	entities[10].GetTransform()->SetPosition(12, -3, 0);
+	entities[11].GetTransform()->SetPosition(16, -3, 0);
 
 	currentCamera->Update(deltaTime);
 }
@@ -373,19 +509,27 @@ void Game::Draw(float deltaTime, float totalTime)
 	/// 
 	
 	for (int i = 0; i < entities.size(); i++) {
-		vsData.colorTint = entities[i].GetMaterial()->GetColorTint();
+		psData.colorTint = entities[i].GetMaterial()->GetColorTint();
+		psData.time = totalTime;
+
+		FillAndBindNextConstantBuffer(
+			&psData,
+			sizeof(PixelShaderData),
+			D3D11_PIXEL_SHADER,
+			0);
+
 		vsData.world = entities[i].objectTransform.world;
 		vsData.viewMatrix = currentCamera->GetViewMatrix();
 		vsData.projectionMatrix = currentCamera->GetProjectionMatrix();
 
-		D3D11_MAPPED_SUBRESOURCE mappedBuffer = {};
-		Graphics::Context->Map(constBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedBuffer);
-		memcpy(mappedBuffer.pData, &vsData, sizeof(vsData));
-		Graphics::Context->Unmap(constBuffer, 0);
+		FillAndBindNextConstantBuffer(
+			&vsData,
+			sizeof(VertexShaderData),
+			D3D11_VERTEX_SHADER,
+			0);
+
 		Graphics::Context->VSSetShader(entities[i].GetMaterial()->GetVShader().Get(), 0, 0);
 		Graphics::Context->PSSetShader(entities[i].GetMaterial()->GetPShader().Get(), 0, 0);
-		XMFLOAT4 colorsss = entities[i].GetMaterial()->GetColorTint();
-		std::cout << colorsss.x << "," << colorsss.y << "," << colorsss.z << std::endl;
 		entities[i].GetMesh()->Draw();
 	}
 

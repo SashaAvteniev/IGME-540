@@ -11,6 +11,7 @@
 #include "Materials.h"
 
 #include <vector>
+#include <d3d11shadertracing.h>
 class Game
 {
 public:
@@ -25,6 +26,13 @@ public:
 	void Draw(float deltaTime, float totalTime);
 	void OnResize();
 	void BuildUI();
+
+	void FillAndBindNextConstantBuffer(
+		void* data,
+		unsigned int dataSizeInBytes,
+		D3D11_SHADER_TYPE shaderType,
+		unsigned int registerSlot);
+
 private:
 
 	//UI manipulatable
@@ -50,10 +58,26 @@ private:
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> vertexShader;
 	Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout;
 
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> UVShader;
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> normalShader;
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> customShader;
+
 	// Mesh's
 	std::shared_ptr<Mesh> sphere;
 	std::shared_ptr<Mesh> cube;
 	std::shared_ptr<Mesh> spiral;
+
+	std::shared_ptr<Mesh> sphereUV;
+	std::shared_ptr<Mesh> cubeUV;
+	std::shared_ptr<Mesh> spiralUV;
+
+	std::shared_ptr<Mesh> sphereNormal;
+	std::shared_ptr<Mesh> cubeNormal;
+	std::shared_ptr<Mesh> spiralNormal;
+
+	std::shared_ptr<Mesh> sphereCustom;
+	std::shared_ptr<Mesh> cubeCustom;
+	std::shared_ptr<Mesh> spiralCustom;
 
 	//GameEntities
 
@@ -61,8 +85,10 @@ private:
 
 	
 	// Constant Buffers
-	ID3D11Buffer* constBuffer;
+	ComPtr<ID3D11Buffer> constBuffer;
 	VertexShaderData vsData;
+	ComPtr< ID3D11Buffer> pixelConstantBuffer;
+	PixelShaderData psData;
 
 	//Camera
 	std::vector<std::shared_ptr<Camera>> cameras;
@@ -71,5 +97,22 @@ private:
 	std::shared_ptr<Materials> firstMaterial;
 	std::shared_ptr<Materials> secondMaterial;
 	std::shared_ptr<Materials> thirdMaterial;
+	std::shared_ptr<Materials> customMaterial;
+
+	std::shared_ptr<Materials> uvMaterial;
+	std::shared_ptr<Materials> normalMaterial;
+
+	//Ring Buffer setup
+	// 
+	// The D3D11.1 version of the Context object
+	ComPtr<ID3D11DeviceContext1> Context1;
+	// The one and only very large constant buffer (our GPU memory "heap")
+	ComPtr<ID3D11Buffer> ConstantBufferHeap;
+	// Size of the constant buffer heap (measured in bytes)
+	unsigned int cbHeapSizeInBytes;
+	// Position of the next unused portion of the heap
+	unsigned int cbHeapOffsetInBytes;
+
+
 };
 

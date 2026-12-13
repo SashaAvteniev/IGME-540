@@ -12,6 +12,7 @@
 
 #include <vector>
 #include <d3d11shadertracing.h>
+#include "Lights.h"
 class Game
 {
 public:
@@ -113,6 +114,8 @@ private:
 	// Position of the next unused portion of the heap
 	unsigned int cbHeapOffsetInBytes;
 
+	DirectX::XMFLOAT3 ambientColor;
 
+	Light directionalLight1;
 };
 

@@ -33,10 +33,22 @@ using namespace DirectX;
 // --------------------------------------------------------
 Game::Game()
 {
+
+
 	// Helper methods for loading shaders, creating some basic
 	// geometry to draw and some simple camera matrices.
 	//  - You'll be expanding and/or replacing these later
 	LoadShaders();
+
+	directionalLight1 = {};
+	directionalLight1.type = 0;
+	directionalLight1.direction = { 1.0f, 0.0f, 0.0f };
+	directionalLight1.color = { 1.0f,0.0f,0.0f };
+	std::cout << directionalLight1.color.x << "," << directionalLight1.color.y << "," << directionalLight1.color.z << std::endl;
+	directionalLight1.intensity = 1.0f;
+
+	memcpy(&psData.dirLightOne, &directionalLight1, sizeof(Light));
+
 	ComPtr<ID3D11ShaderResourceView> textureView;
 
 	CreateWICTextureFromFile(Graphics::Device.Get(), 
@@ -58,17 +70,17 @@ Game::Game()
 	Graphics::Device->CreateSamplerState(&sampDsc, textureSamplerState.GetAddressOf());
 
 
-	XMFLOAT4 firstColorTint = { .5f,.2f,.1f,1 };
+	XMFLOAT4 firstColorTint = { 1,1,1,1 };
 	firstMaterial = std::make_shared<Materials>(firstColorTint, vertexShader, pixelShader);
 	firstMaterial->AddTextureSRV(0, textureView);
 	firstMaterial->AddSampler(0, textureSamplerState);
 
-	XMFLOAT4 secondColorTint = { 0,.5f,0,1 };
+	XMFLOAT4 secondColorTint = { 1,1,1,1 };
 	secondMaterial = std::make_shared<Materials>(secondColorTint, vertexShader, pixelShader);
 	secondMaterial->AddTextureSRV(0, textureView);
 	secondMaterial->AddSampler(0, textureSamplerState);
 
-	XMFLOAT4 thirdColorTint = { 1,1,.3f,1};
+	XMFLOAT4 thirdColorTint = { 1,1,1,1};
 	thirdMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, pixelShader);
 	thirdMaterial->AddTextureSRV(0, textureView);
 	thirdMaterial->AddSampler(0, textureSamplerState);
@@ -78,6 +90,9 @@ Game::Game()
 
 	uvMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, UVShader);
 	normalMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, normalShader);
+
+	std::cout << directionalLight1.color.x << "," << directionalLight1.color.y << "," << directionalLight1.color.z << std::endl;
+
 	CreateGeometry();
 
 	// Set initial graphics API state
@@ -265,11 +280,11 @@ void Game::CreateGeometry()
 	entities.push_back(sphereEntity);
 
 	cube = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/cube.obj").c_str());
-	GameEntity cubeEntity = GameEntity(*cube, *secondMaterial);
+	GameEntity cubeEntity = GameEntity(*cube, *firstMaterial);
 	entities.push_back(cubeEntity);
 
 	spiral = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/helix.obj").c_str());
-	GameEntity spiralEntity = GameEntity(*spiral, *thirdMaterial);
+	GameEntity spiralEntity = GameEntity(*spiral, *firstMaterial);
 	entities.push_back(spiralEntity);
 
 	//UVShader
@@ -540,6 +555,8 @@ void Game::Draw(float deltaTime, float totalTime)
 		psData.colorTint = entities[i].GetMaterial()->GetColorTint();
 		psData.time = totalTime;
 		psData.scale = XMFLOAT2{ 5,5 };
+		psData.ambientColor = XMFLOAT3{ 0.1,0.1,0.25 };
+		psData.cameraPos = currentCamera->cameraTransform.position;
 		FillAndBindNextConstantBuffer(
 			&psData,
 			sizeof(PixelShaderData),
@@ -549,6 +566,7 @@ void Game::Draw(float deltaTime, float totalTime)
 		vsData.world = entities[i].objectTransform.world;
 		vsData.viewMatrix = currentCamera->GetViewMatrix();
 		vsData.projectionMatrix = currentCamera->GetProjectionMatrix();
+		vsData.worldInvTranspose = entities[i].objectTransform.GetWorldInverseTransposeMatrix();
 
 		FillAndBindNextConstantBuffer(
 			&vsData,

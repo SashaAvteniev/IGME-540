@@ -1,4 +1,4 @@
-
+#include "ShaderHeader.hlsli"
 // Struct representing the data we expect to receive from earlier pipeline stages
 // - Should match the output of our corresponding vertex shader
 // - The name of the struct itself is unimportant
@@ -8,28 +8,17 @@
 Texture2D SurfaceTexture : register(t0); // "t" registers for textures
 SamplerState BasicSampler : register(s0); // "s" registers for samplers
 
-struct VertexToPixel
-{
-	// Data type
-	//  |
-	//  |   Name          Semantic
-	//  |    |                |
-	//  v    v                v
-	float4 screenPosition	: SV_POSITION;
-	
-    float2 uv : TEXCOORD;
-	
-    float3 normal : NORMAL;
-	
-	
-};
-
 cbuffer ExternalData : register(b0)
 {
+    Light dirLightOne;
     float4 colorTint;
-    float time;
+    float3 cameraPos;
+    float padding;
     float2 scale;
     float2 offset;
+    float3 ambientColor;
+    float paddingTwo;
+
 }
 
 // --------------------------------------------------------
@@ -48,9 +37,22 @@ float4 main(VertexToPixel input) : SV_TARGET
 	//   interpolated for each pixel between the corresponding vertices 
 	//   of the triangle we're rendering
 	
-    input.uv = input.uv * scale + offset;
+    //input.uv = input.uv * scale + offset;
+    input.normal = normalize(input.normal);
 	// Adjust the variables below as necessary to work with your own code
     float4 surfaceColor = SurfaceTexture.Sample(BasicSampler, input.uv);
 	
-	return surfaceColor * colorTint;
+    float3 totalColor = (0, 0, 0);
+    
+    //Diffuse
+    float3 directionToLight = -dirLightOne.direction;
+    
+    float3 diffuse = saturate(dot(input.normal, directionToLight)) * dirLightOne.color * 1 * surfaceColor.xyz;
+    
+    //Ambient 
+    float3 ambientTerm = ambientColor * surfaceColor.xyz * colorTint.xyz;
+    
+    totalColor = diffuse + ambientTerm;
+    //totalColor = normalize(dirLightOne.color);
+    return float4(totalColor, 1);
 }

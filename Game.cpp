@@ -12,6 +12,7 @@
 
 #include <DirectXMath.h>
 #include <d3d11shadertracing.h>
+#include <WICTextureLoader.h>
 #include<vector>
 // Needed for a helper function to load pre-compiled shader files
 #pragma comment(lib, "d3dcompiler.lib")
@@ -36,14 +37,41 @@ Game::Game()
 	// geometry to draw and some simple camera matrices.
 	//  - You'll be expanding and/or replacing these later
 	LoadShaders();
+	ComPtr<ID3D11ShaderResourceView> textureView;
+
+	CreateWICTextureFromFile(Graphics::Device.Get(), 
+							 Graphics::Context.Get(),
+							FixPath(L"../../Assets/Textures/Bark/Bark016_1K-PNG_Color.png").c_str(),
+							0,
+							textureView.GetAddressOf());
+
+	ComPtr<ID3D11SamplerState> textureSamplerState;
+
+	D3D11_SAMPLER_DESC sampDsc = {};
+	sampDsc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+	sampDsc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+	sampDsc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
+	sampDsc.Filter = D3D11_FILTER_ANISOTROPIC;
+	sampDsc.MaxAnisotropy = 10;
+	sampDsc.MaxLOD = D3D11_FLOAT32_MAX;
+
+	Graphics::Device->CreateSamplerState(&sampDsc, textureSamplerState.GetAddressOf());
+
+
 	XMFLOAT4 firstColorTint = { .5f,.2f,.1f,1 };
 	firstMaterial = std::make_shared<Materials>(firstColorTint, vertexShader, pixelShader);
+	firstMaterial->AddTextureSRV(0, textureView);
+	firstMaterial->AddSampler(0, textureSamplerState);
 
 	XMFLOAT4 secondColorTint = { 0,.5f,0,1 };
 	secondMaterial = std::make_shared<Materials>(secondColorTint, vertexShader, pixelShader);
+	secondMaterial->AddTextureSRV(0, textureView);
+	secondMaterial->AddSampler(0, textureSamplerState);
 
 	XMFLOAT4 thirdColorTint = { 1,1,.3f,1};
 	thirdMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, pixelShader);
+	thirdMaterial->AddTextureSRV(0, textureView);
+	thirdMaterial->AddSampler(0, textureSamplerState);
 
 	XMFLOAT4 customShaderTint = { .2f,1,1,1 };
 	customMaterial = std::make_shared<Materials>(customShaderTint, vertexShader, customShader);
@@ -511,7 +539,7 @@ void Game::Draw(float deltaTime, float totalTime)
 	for (int i = 0; i < entities.size(); i++) {
 		psData.colorTint = entities[i].GetMaterial()->GetColorTint();
 		psData.time = totalTime;
-
+		psData.scale = XMFLOAT2{ 5,5 };
 		FillAndBindNextConstantBuffer(
 			&psData,
 			sizeof(PixelShaderData),
@@ -530,6 +558,7 @@ void Game::Draw(float deltaTime, float totalTime)
 
 		Graphics::Context->VSSetShader(entities[i].GetMaterial()->GetVShader().Get(), 0, 0);
 		Graphics::Context->PSSetShader(entities[i].GetMaterial()->GetPShader().Get(), 0, 0);
+		entities[i].GetMaterial()->BindTexturesAndSamplers();
 		entities[i].GetMesh()->Draw();
 	}
 

@@ -12,4 +12,7 @@ struct VertexShaderData {
 struct PixelShaderData {
 	DirectX::XMFLOAT4 colorTint;
 	float time;
+
+	DirectX::XMFLOAT2 scale;
+	DirectX::XMFLOAT2 offset;
 };

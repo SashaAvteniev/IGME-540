@@ -4,6 +4,10 @@
 // - The name of the struct itself is unimportant
 // - The variable names don't have to match other shaders (just the semantics)
 // - Each variable must have a semantic, which defines its usage
+
+Texture2D SurfaceTexture : register(t0); // "t" registers for textures
+SamplerState BasicSampler : register(s0); // "s" registers for samplers
+
 struct VertexToPixel
 {
 	// Data type
@@ -16,12 +20,16 @@ struct VertexToPixel
     float2 uv : TEXCOORD;
 	
     float3 normal : NORMAL;
+	
+	
 };
 
 cbuffer ExternalData : register(b0)
 {
     float4 colorTint;
     float time;
+    float2 scale;
+    float2 offset;
 }
 
 // --------------------------------------------------------
@@ -39,5 +47,10 @@ float4 main(VertexToPixel input) : SV_TARGET
 	// - This color (like most values passing through the rasterizer) is 
 	//   interpolated for each pixel between the corresponding vertices 
 	//   of the triangle we're rendering
-	return colorTint;
+	
+    input.uv = input.uv * scale + offset;
+	// Adjust the variables below as necessary to work with your own code
+    float4 surfaceColor = SurfaceTexture.Sample(BasicSampler, input.uv);
+	
+	return surfaceColor * colorTint;
 }

@@ -10,15 +10,9 @@ SamplerState BasicSampler : register(s0); // "s" registers for samplers
 
 cbuffer ExternalData : register(b0)
 {
-    Light dirLightOne;
-    float4 colorTint;
     float3 cameraPos;
-    float padding;
-    float2 scale;
-    float2 offset;
     float3 ambientColor;
-    float paddingTwo;
-
+    Light lights[5];
 }
 
 // --------------------------------------------------------
@@ -43,16 +37,36 @@ float4 main(VertexToPixel input) : SV_TARGET
     float4 surfaceColor = SurfaceTexture.Sample(BasicSampler, input.uv);
 	
     float3 totalColor = (0, 0, 0);
+      //Ambient 
+    float3 ambientTerm = ambientColor * surfaceColor.xyz;
+    
+    for (int i = 0; i < 5; i++)
+    {
+        //setup
+        float3 directionToLight = -normalize(lights[i].direction);
+        float3 directionFromLight = normalize(lights[i].direction);
+        float3 cameraDirection = normalize(cameraPos - input.worldPosition);
     
     //Diffuse
-    float3 directionToLight = -dirLightOne.direction;
     
-    float3 diffuse = saturate(dot(input.normal, directionToLight)) * dirLightOne.color * 1 * surfaceColor.xyz;
+        float3 diffuse = saturate(dot(input.normal, directionToLight)) * lights[i].color * 1 * surfaceColor.xyz;
     
-    //Ambient 
-    float3 ambientTerm = ambientColor * surfaceColor.xyz * colorTint.xyz;
+
     
-    totalColor = diffuse + ambientTerm;
+    //Specular
+    
+        float specularScale = SurfaceTexture.Sample(BasicSampler, input.uv).r;
+        float3 reflection = reflect(directionFromLight, input.normal);
+        float RdotV = saturate(dot(reflection, cameraDirection));
+    
+        float3 specularTerm = (pow(RdotV, 256) * specularScale * lights[i].color * 10 * surfaceColor.xyz);
+        
+        totalColor += specularTerm + ambientTerm;
+    }
+    
+    
+    
+    totalColor += ambientTerm;
     //totalColor = normalize(dirLightOne.color);
     return float4(totalColor, 1);
 }

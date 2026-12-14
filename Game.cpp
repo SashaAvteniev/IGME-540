@@ -40,14 +40,13 @@ Game::Game()
 	//  - You'll be expanding and/or replacing these later
 	LoadShaders();
 
-	directionalLight1 = {};
-	directionalLight1.type = 0;
-	directionalLight1.direction = { 1.0f, 0.0f, 0.0f };
-	directionalLight1.color = { 1.0f,0.0f,0.0f };
-	std::cout << directionalLight1.color.x << "," << directionalLight1.color.y << "," << directionalLight1.color.z << std::endl;
-	directionalLight1.intensity = 1.0f;
+	MakeDirectionalLight({ 1.0f, 0.0f, 0.0f }, { 0,0,0 }, 1, { 1.0f,0,0 });
+	MakeDirectionalLight({ 0.0f, 1.0f, 0.0f }, { 0,0,0 }, 1, { 0,1.0f,0 });
+	MakeDirectionalLight({ 0.0f, 0.0f, 1.0f }, { 0,0,0 }, 1, { 0,0,1.0f });
 
-	memcpy(&psData.dirLightOne, &directionalLight1, sizeof(Light));
+	MakeDirectionalLight({ 0,0,0 }, { 0,0,0 }, 0, { 0,0,0 });
+	MakeDirectionalLight({ 0,0,0 }, { 0,0,0 }, 0, { 0,0,0 });
+	memcpy(&psData.lights, &lightsArray[0], sizeof(Light) * (int)lightsArray.size());
 
 	ComPtr<ID3D11ShaderResourceView> textureView;
 
@@ -91,7 +90,6 @@ Game::Game()
 	uvMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, UVShader);
 	normalMaterial = std::make_shared<Materials>(thirdColorTint, vertexShader, normalShader);
 
-	std::cout << directionalLight1.color.x << "," << directionalLight1.color.y << "," << directionalLight1.color.z << std::endl;
 
 	CreateGeometry();
 
@@ -279,7 +277,7 @@ void Game::CreateGeometry()
 	GameEntity sphereEntity = GameEntity(*sphere, *firstMaterial);
 	entities.push_back(sphereEntity);
 
-	cube = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/cube.obj").c_str());
+	cube = std::make_shared<Mesh>(FixPath("../../Assets/Meshes/cylinder.obj").c_str());
 	GameEntity cubeEntity = GameEntity(*cube, *firstMaterial);
 	entities.push_back(cubeEntity);
 
@@ -442,6 +440,17 @@ void Game::BuildUI() {
 	
 
 }
+void Game::MakeDirectionalLight(DirectX::XMFLOAT3 direction, DirectX::XMFLOAT3 position, float intensity, DirectX::XMFLOAT3 color)
+{
+	Light newDirectional = {};
+	newDirectional.type = 0;
+	newDirectional.direction = direction;
+	newDirectional.position = position;
+	newDirectional.intensity = intensity;
+	newDirectional.color = color;
+
+	lightsArray.push_back(newDirectional);
+}
 void Game::FillAndBindNextConstantBuffer(void* data, unsigned int dataSizeInBytes, D3D11_SHADER_TYPE shaderType, unsigned int registerSlot)
 {
 	// How much space will we actually need? Each chunk must be
@@ -552,9 +561,6 @@ void Game::Draw(float deltaTime, float totalTime)
 	/// 
 	
 	for (int i = 0; i < entities.size(); i++) {
-		psData.colorTint = entities[i].GetMaterial()->GetColorTint();
-		psData.time = totalTime;
-		psData.scale = XMFLOAT2{ 5,5 };
 		psData.ambientColor = XMFLOAT3{ 0.1,0.1,0.25 };
 		psData.cameraPos = currentCamera->cameraTransform.position;
 		FillAndBindNextConstantBuffer(
@@ -603,7 +609,11 @@ void Game::Draw(float deltaTime, float totalTime)
 			Graphics::BackBufferRTV.GetAddressOf(),
 			Graphics::DepthBufferDSV.Get());
 	}
+
+
 }
+
+
 
 
 

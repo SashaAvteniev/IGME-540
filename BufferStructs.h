@@ -1,6 +1,7 @@
 #pragma once
 #include <DirectXMath.h>
 #include "Lights.h";
+#include <vector>
 //C++ vertex shader struct
 struct VertexShaderData {
 	DirectX::XMFLOAT4X4 world;
@@ -11,14 +12,10 @@ struct VertexShaderData {
 };
 
 struct PixelShaderData {
-	Light dirLightOne;
-	DirectX::XMFLOAT4 colorTint;
-	float time;
-	DirectX::XMFLOAT3 cameraPos;
-	float padding;
-	DirectX::XMFLOAT2 scale;
-	DirectX::XMFLOAT2 offset;
-	DirectX::XMFLOAT3 ambientColor;
 
+
+	DirectX::XMFLOAT3 cameraPos;
+	DirectX::XMFLOAT3 ambientColor;
+	std::vector<Light> lights;
 
 };

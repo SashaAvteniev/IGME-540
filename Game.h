@@ -27,6 +27,7 @@ public:
 	void Draw(float deltaTime, float totalTime);
 	void OnResize();
 	void BuildUI();
+	void MakeDirectionalLight(DirectX::XMFLOAT3 direction, DirectX::XMFLOAT3 position, float intensity, DirectX::XMFLOAT3 color);
 
 	void FillAndBindNextConstantBuffer(
 		void* data,
@@ -116,6 +117,6 @@ private:
 
 	DirectX::XMFLOAT3 ambientColor;
 
-	Light directionalLight1;
+	std::vector<Light> lightsArray;
 };
 
